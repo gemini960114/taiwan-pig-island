@@ -298,6 +298,7 @@ body.list-off .side-close { display: none; }
   transition: background .25s, color .25s, transform .15s; z-index: 3;
 }
 #btnMusic:hover { transform: translateY(-1px); }
+#btnMusic[hidden] { display: none; }
 #btnMusic .m-text { display: grid; line-height: 1.2; }
 #btnMusic b { font-size: 14px; }
 #btnMusic small { font-size: 11px; color: var(--muted); }

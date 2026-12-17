@@ -8,6 +8,8 @@ const TMP = path.join(ROOT, 'scripts', '.tmp-video');
 const VIDEOS = path.join(ROOT, 'videos');
 const OUT_MP4 = path.join(VIDEOS, 'taiwan-pig-island-intro.mp4');
 const OUT_SRT = path.join(VIDEOS, 'taiwan-pig-island-intro.srt');
+const BGM_MP3 = path.join(ROOT, 'public', 'assets', 'audio', 'wangchunfeng.mp3');
+const AUDIO_ONLY = process.argv.includes('--audio-only');
 
 const FPS = 30;
 const DT = 1 / FPS;
@@ -281,18 +283,23 @@ async function main() {
     console.log(`  Scene ${i + 1} [${sc.id}]: ${sc.sceneStart.toFixed(2)}s -> ${sc.sceneEnd.toFixed(2)}s (speech ${sc.dur.toFixed(2)}s)`);
   });
 
-  // 3. Generate subtitles + classical BGM + master mixed audio
+  // 3. Generate subtitles + 望春風 BGM (or fallback synth) + master mixed audio
   console.log('2/5 Generating subtitles and mixing BGM + voiceover...');
   generateSubtitles(scenes);
-  const bgmPath = path.join(TMP, 'bgm.wav');
-  synthesizeBgmWav(bgmPath, totalDuration + 0.5);
+  let bgmPath = BGM_MP3;
+  let bgmVol = 0.20;
+  if (!fs.existsSync(bgmPath)) {
+    bgmPath = path.join(TMP, 'bgm.wav');
+    synthesizeBgmWav(bgmPath, totalDuration + 0.5);
+    bgmVol = 0.16;
+  }
 
   const audioOut = path.join(TMP, 'audio.m4a');
   const ffmpegInputs = ['-y', '-i', bgmPath];
   scenes.forEach(sc => ffmpegInputs.push('-i', sc.file));
 
   const filterParts = [
-    `[0:a]volume=0.16,afade=t=in:st=0:d=0.6,afade=t=out:st=${Math.max(0, totalDuration - 1.8).toFixed(2)}:d=1.8[bgm]`,
+    `[0:a]atrim=0:${(totalDuration + 0.5).toFixed(2)},asetpts=PTS-STARTPTS,volume=${bgmVol},afade=t=in:st=0:d=0.8,afade=t=out:st=${Math.max(0, totalDuration - 1.8).toFixed(2)}:d=1.8[bgm]`,
   ];
   const mixInputs = ['[bgm]'];
   scenes.forEach((sc, i) => {
@@ -311,6 +318,27 @@ async function main() {
     '-b:a', '192k',
     audioOut,
   ], { stdio: 'inherit' });
+
+  if (AUDIO_ONLY && fs.existsSync(OUT_MP4)) {
+    console.log('3/5 Remixing audio onto existing 1080p video (--audio-only)...');
+    const remux = path.join(TMP, 'remux.mp4');
+    execFileSync('ffmpeg', [
+      '-y',
+      '-i', OUT_MP4,
+      '-i', audioOut,
+      '-map', '0:v:0',
+      '-map', '1:a:0',
+      '-c:v', 'copy',
+      '-c:a', 'copy',
+      '-shortest',
+      '-movflags', '+faststart',
+      remux,
+    ], { stdio: 'inherit' });
+    fs.copyFileSync(remux, OUT_MP4);
+    fs.rmSync(TMP, { recursive: true, force: true });
+    console.log(`\nDone! Remixed audio on:\n  Video: ${OUT_MP4}`);
+    return;
+  }
 
   // 4. Launch browser and capture deterministic 30fps frames
   console.log('3/5 Launching headless Chrome and recording 1920x1080 @ 30fps...');

@@ -7,7 +7,7 @@ import { PRESETS, setPreset, weather } from './lighting.js';
 import { pushLog } from './log.js';
 import { rain, state, toast } from './simulation.js';
 import { Q, setQuality } from './quality.js';
-import { hold, onMusicChange, setMusic } from './audio.js';
+import { hold, musicAvailable, onMusicChange, setMusic } from './audio.js';
 
 // ================= floating labels =================
 const labelBox = $('#labels');
@@ -456,11 +456,12 @@ function toggleList(on) {
 $('#btnHome').onclick = goHome;
 
 const mBtn = $('#btnMusic');
+musicAvailable.then(ok => { if (!ok) mBtn.hidden = true; });
 onMusicChange(({ enabled, held }) => {
   mBtn.classList.toggle('on', enabled);
   mBtn.classList.toggle('held', enabled && held);
   mBtn.setAttribute('aria-pressed', enabled);
-  $('#musicNow').textContent = !enabled ? '點我播放' : held ? '已暫停' : '古典樂播放中';
+  $('#musicNow').textContent = !enabled ? '點我播放' : held ? '已暫停' : '望春風播放中';
 });
 try {
   if (!localStorage.getItem('pig-music-tried')) mBtn.classList.add('hint');
@@ -474,7 +475,7 @@ mBtn.onclick = () => {
   }
   const on = !mBtn.classList.contains('on');
   setMusic(on);
-  if (on) toast('♪ 牧場古典樂開啟<small>模擬雲林、屏東音樂豬舍舒壓旋律</small>', 1700);
+  if (on) toast('♪ 望春風播放中<small>鄧雨賢經典台灣民謠・牧場舒壓配樂</small>', 1700);
 };
 document.addEventListener('visibilitychange', () => hold('hidden', document.hidden));
 
